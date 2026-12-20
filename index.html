@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>시간 경매 | THE DEVIL'S PLAN</title>
+  <link rel="stylesheet" href="css/theme.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+</head>
+<body>
+  <div class="vignette-overlay"></div>
+
+  <div class="app-root">
+    <!-- Firebase 미설정 안내 배너 -->
+    <div id="firebase-warning" class="hidden" style="background: rgba(217,43,43,0.9); color: #fff; text-align: center; padding: 10px 16px; font-size: 0.85rem;">
+      Firebase 설정이 필요합니다. <code>js/firebase-config.js</code>에 프로젝트 정보를 입력해 주세요.
+    </div>
+
+    <!-- 1. 랜딩 화면 -->
+    <section id="view-landing" class="landing-view">
+      <div class="brand-header">
+        <div class="brand-sub">The Devil's Plan</div>
+        <h1 class="brand-title">시간 경매 <span class="gold-text">TIME AUCTION</span></h1>
+      </div>
+
+      <div class="card">
+        <div class="form-group">
+          <label class="form-label" for="input-nickname">플레이어 닉네임</label>
+          <input type="text" id="input-nickname" placeholder="닉네임 입력 (최대 10자)" maxlength="10" />
+        </div>
+
+        <button id="btn-create-room" class="btn btn-gold" style="width: 100%; padding: 14px;">
+          방 만들기 (호스트)
+        </button>
+
+        <div class="divider">또는 방 코드로 입장</div>
+
+        <div class="join-row">
+          <input type="text" id="input-room-code" placeholder="방 코드 6자리" maxlength="6" />
+          <button id="btn-join-room" class="btn">입장</button>
+        </div>
+
+        <p id="landing-error" class="crimson-text" style="margin-top: 12px; font-size: 0.85rem; min-height: 1.2em;"></p>
+      </div>
+    </section>
+
+    <!-- 2. 로비 화면 -->
+    <section id="view-lobby" class="lobby-view hidden">
+      <div class="lobby-header">
+        <div>
+          <div class="muted-text" style="font-size: 0.75rem;">ROOM CODE</div>
+          <div id="lobby-room-code" class="room-code-badge tabular-nums">------</div>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button id="btn-copy-code" class="btn btn-sm">코드 복사</button>
+          <button id="btn-open-board" class="btn btn-sm btn-ghost">전광판</button>
+          <button id="btn-leave-room" class="btn btn-sm btn-ghost">나가기</button>
+        </div>
+      </div>
+
+      <div class="section-title">참가자 목록 (<span id="lobby-player-count">0/4</span>)</div>
+      <div id="lobby-player-list" class="player-list"></div>
+
+      <div id="lobby-config-panel" class="card" style="max-width: 100%; margin-bottom: 18px;">
+        <div class="section-title">게임 규칙 설정 (호스트 전용)</div>
+        <div class="config-grid">
+          <div class="config-item">
+            <label for="cfg-maxPlayers">최대 인원 (2~10)</label>
+            <input type="number" id="cfg-maxPlayers" min="2" max="10" />
+          </div>
+          <div class="config-item">
+            <label for="cfg-totalRounds">총 라운드 (10~19)</label>
+            <input type="number" id="cfg-totalRounds" min="10" max="19" />
+          </div>
+          <div class="config-item">
+            <label for="cfg-initialTimeSec">초기 지급 시간</label>
+            <select id="cfg-initialTimeSec">
+              <option value="180">3분 (180초)</option>
+              <option value="300">5분 (300초)</option>
+              <option value="600">10분 (600초)</option>
+              <option value="900">15분 (900초)</option>
+            </select>
+          </div>
+          <div class="config-item">
+            <label for="cfg-countdownSec">카운트다운 (3~10초)</label>
+            <input type="number" id="cfg-countdownSec" min="3" max="10" />
+          </div>
+          <div class="config-item">
+            <label for="cfg-timePrecision">시간 판정 단위</label>
+            <select id="cfg-timePrecision">
+              <option value="0.1">0.1초</option>
+              <option value="0.5">0.5초</option>
+              <option value="1">1.0초</option>
+            </select>
+          </div>
+          <div class="config-item">
+            <label for="cfg-tieRule">동점 처리</label>
+            <select id="cfg-tieRule">
+              <option value="burn">유찰 (표식 소멸)</option>
+              <option value="rollover">이월 (다음 라운드 합산)</option>
+            </select>
+          </div>
+          <div class="config-item">
+            <label for="cfg-showMyRemainingTime">내 잔여 시간 표시</label>
+            <select id="cfg-showMyRemainingTime">
+              <option value="false">비공개 (방송 기준)</option>
+              <option value="true">공개</option>
+            </select>
+          </div>
+          <div class="config-item">
+            <label for="cfg-showElapsedDuringBid">입찰 경과 시간 표시</label>
+            <select id="cfg-showElapsedDuringBid">
+              <option value="true">표시 (0.0s)</option>
+              <option value="false">숨김 (파동만)</option>
+            </select>
+          </div>
+          <div class="config-item" style="grid-column: span 2;">
+            <label for="cfg-revealLevel">라운드 결과 공개 범위</label>
+            <select id="cfg-revealLevel">
+              <option value="standard">표준 (참가자별 입찰 시간 공개)</option>
+              <option value="minimal">최소 (승자/유찰 여부만 공개)</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-start-game" class="btn btn-gold" style="width: 100%; padding: 16px; font-size: 1.05rem;">
+        게임 시작
+      </button>
+      <p id="lobby-wait-msg" class="muted-text hidden" style="text-align: center; font-size: 0.9rem;">
+        호스트가 게임을 시작할 때까지 대기 중입니다...
+      </p>
+    </section>
+
+    <!-- 3. 플레이 화면 (100dvh 단일 화면) -->
+    <section id="view-play" class="play-view hidden">
+      <!-- 상단 바 -->
+      <header class="status-bar">
+        <div id="play-round-badge" class="round-badge tabular-nums">ROUND 01 / 19</div>
+        <div id="play-led-group" class="led-group"></div>
+        <div class="status-right">
+          <div class="token-pill tabular-nums" title="획득한 승리 표식">
+            <span>◆</span>
+            <span id="play-my-tokens">0</span>
+          </div>
+          <button id="btn-open-history" class="btn btn-sm btn-ghost">기록</button>
+        </div>
+      </header>
+
+      <!-- 중앙 영역 -->
+      <main id="play-main-focus" class="main-focus">
+        <!-- JS에서 상태별로 동적 렌더링 -->
+      </main>
+
+      <!-- 하단 영역 -->
+      <footer class="action-control">
+        <div id="play-my-remaining" class="muted-text tabular-nums hidden" style="text-align: center; font-size: 0.85rem;"></div>
+        <button id="btn-action-main" class="action-main-btn no-touch-select">
+          <span>누르기 · 참가</span>
+          <span class="btn-sub">터치하여 라운드 준비</span>
+        </button>
+        <button id="btn-next-round" class="btn btn-gold hidden" style="width: 100%; padding: 14px;">
+          다음 라운드 진행
+        </button>
+      </footer>
+    </section>
+
+    <!-- 4. 기록 모달 -->
+    <div id="modal-history" class="modal-backdrop hidden">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 style="font-size: 1.05rem;">라운드 기록</h2>
+          <button id="btn-close-history" class="btn btn-sm btn-ghost">닫기</button>
+        </div>
+        <div id="history-modal-body" class="modal-body"></div>
+      </div>
+    </div>
+
+    <!-- 5. 관전/전광판 모드 (?view=board) -->
+    <section id="view-board" class="board-view hidden">
+      <div class="board-top">
+        <div>
+          <div class="brand-sub" style="margin-bottom: 2px;">TIME AUCTION BOARD</div>
+          <h1 id="board-round-title" class="tabular-nums" style="font-size: 1.8rem;">ROUND 01 / 19</h1>
+        </div>
+        <div id="board-status-badge" class="token-pill" style="font-size: 1rem; padding: 8px 16px;">WAITING</div>
+      </div>
+
+      <div id="board-players-grid" class="board-players-grid"></div>
+
+      <div>
+        <div class="section-title">라운드 히스토리</div>
+        <div id="board-history-grid" class="board-history-grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <script type="module" src="js/ui.js"></script>
+</body>
+</html>

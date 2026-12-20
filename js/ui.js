@@ -1,0 +1,607 @@
+/**
+ * DOM 렌더링, pointerdown + 250ms 쿨타임 이벤트 바인딩, 모달 및 전광판(?view=board)
+ */
+import { initFirebase, isFirebaseConfigured, getSyncedNow } from './firebase-config.js';
+import { DEFAULT_CONFIG, ROOM_STATUS, PLAYER_ACTION } from './config.js';
+import {
+  createRoom,
+  joinRoom,
+  subscribeRoom,
+  updateRoomConfig,
+  startGameFromLobby,
+  setPlayerReady,
+  setPlayerFolded,
+  setPlayerReleased,
+  transitionToBiddingIfHost,
+  proceedToNextRound,
+  getCurrentRoomId,
+  getCurrentPlayerId,
+  getRoomData,
+  getRemainingTimeSec,
+  loadSavedSession,
+  restoreSessionIds,
+  clearSession
+} from './state.js';
+import {
+  formatSeconds,
+  formatMinutesSeconds,
+  startTimerLoop,
+  stopTimerLoop
+} from './timer.js';
+import {
+  unlockAudio,
+  playReadySound,
+  playCountdownTickSound,
+  playFoldSound,
+  playReleaseSound,
+  playResultSound,
+  requestWakeLock,
+  releaseWakeLock
+} from './audio.js';
+
+// DOM 요소
+const elWarning = document.getElementById('firebase-warning');
+const viewLanding = document.getElementById('view-landing');
+const viewLobby = document.getElementById('view-lobby');
+const viewPlay = document.getElementById('view-play');
+const viewBoard = document.getElementById('view-board');
+
+const inputNickname = document.getElementById('input-nickname');
+const inputRoomCode = document.getElementById('input-room-code');
+const btnCreateRoom = document.getElementById('btn-create-room');
+const btnJoinRoom = document.getElementById('btn-join-room');
+const landingError = document.getElementById('landing-error');
+
+const lobbyRoomCode = document.getElementById('lobby-room-code');
+const lobbyPlayerCount = document.getElementById('lobby-player-count');
+const lobbyPlayerList = document.getElementById('lobby-player-list');
+const lobbyConfigPanel = document.getElementById('lobby-config-panel');
+const btnStartGame = document.getElementById('btn-start-game');
+const lobbyWaitMsg = document.getElementById('lobby-wait-msg');
+const btnCopyCode = document.getElementById('btn-copy-code');
+const btnOpenBoard = document.getElementById('btn-open-board');
+const btnLeaveRoom = document.getElementById('btn-leave-room');
+
+const playRoundBadge = document.getElementById('play-round-badge');
+const playLedGroup = document.getElementById('play-led-group');
+const playMyTokens = document.getElementById('play-my-tokens');
+const playMainFocus = document.getElementById('play-main-focus');
+const playMyRemaining = document.getElementById('play-my-remaining');
+const btnActionMain = document.getElementById('btn-action-main');
+const btnNextRound = document.getElementById('btn-next-round');
+const btnOpenHistory = document.getElementById('btn-open-history');
+
+const modalHistory = document.getElementById('modal-history');
+const btnCloseHistory = document.getElementById('btn-close-history');
+const historyModalBody = document.getElementById('history-modal-body');
+
+const boardRoundTitle = document.getElementById('board-round-title');
+const boardStatusBadge = document.getElementById('board-status-badge');
+const boardPlayersGrid = document.getElementById('board-players-grid');
+const boardHistoryGrid = document.getElementById('board-history-grid');
+
+let lastActionClickTime = 0;
+let lastCountdownInt = null;
+let lastResultRoundPlayed = null;
+let isBoardMode = false;
+
+function showView(target) {
+  [viewLanding, viewLobby, viewPlay, viewBoard].forEach((v) => v.classList.add('hidden'));
+  target.classList.remove('hidden');
+}
+
+function init() {
+  if (!isFirebaseConfigured()) {
+    elWarning.classList.remove('hidden');
+  } else {
+    initFirebase();
+  }
+
+  const params = new URLSearchParams(window.location.search);
+  const viewParam = params.get('view');
+  const roomParam = params.get('room');
+
+  if (viewParam === 'board' && roomParam) {
+    isBoardMode = true;
+    showView(viewBoard);
+    subscribeRoom(roomParam.toUpperCase(), renderBoardMode);
+    return;
+  }
+
+  if (roomParam) {
+    inputRoomCode.value = roomParam.toUpperCase();
+  }
+
+  // 새로고침 세션 복원
+  const saved = loadSavedSession();
+  if (saved.roomId && saved.playerId && isFirebaseConfigured()) {
+    restoreSessionIds(saved.roomId, saved.playerId);
+    subscribeRoom(saved.roomId, handleRoomUpdate);
+  }
+
+  bindEvents();
+}
+
+function bindEvents() {
+  btnCreateRoom.addEventListener('click', async () => {
+    unlockAudio();
+    landingError.textContent = '';
+    try {
+      const { roomId } = await createRoom(inputNickname.value);
+      subscribeRoom(roomId, handleRoomUpdate);
+    } catch (err) {
+      landingError.textContent = err.message;
+    }
+  });
+
+  btnJoinRoom.addEventListener('click', async () => {
+    unlockAudio();
+    landingError.textContent = '';
+    try {
+      const { roomId } = await joinRoom(inputRoomCode.value, inputNickname.value);
+      subscribeRoom(roomId, handleRoomUpdate);
+    } catch (err) {
+      landingError.textContent = err.message;
+    }
+  });
+
+  btnCopyCode.addEventListener('click', () => {
+    const code = getCurrentRoomId();
+    if (code && navigator.clipboard) {
+      navigator.clipboard.writeText(code);
+      btnCopyCode.textContent = '복사됨!';
+      setTimeout(() => (btnCopyCode.textContent = '코드 복사'), 1500);
+    }
+  });
+
+  btnOpenBoard.addEventListener('click', () => {
+    const code = getCurrentRoomId();
+    if (code) {
+      window.open(`?view=board&room=${code}`, '_blank');
+    }
+  });
+
+  btnLeaveRoom.addEventListener('click', () => {
+    clearSession();
+    stopTimerLoop();
+    releaseWakeLock();
+    showView(viewLanding);
+  });
+
+  // 호스트 설정 변경 바인딩
+  const cfgFields = [
+    'maxPlayers',
+    'totalRounds',
+    'initialTimeSec',
+    'countdownSec',
+    'timePrecision',
+    'tieRule',
+    'showMyRemainingTime',
+    'showElapsedDuringBid',
+    'revealLevel'
+  ];
+
+  cfgFields.forEach((field) => {
+    const el = document.getElementById(`cfg-${field}`);
+    if (!el) return;
+    el.addEventListener('change', () => {
+      let val = el.value;
+      if (['maxPlayers', 'totalRounds', 'initialTimeSec', 'countdownSec'].includes(field)) {
+        val = parseInt(val, 10);
+      } else if (field === 'timePrecision') {
+        val = parseFloat(val);
+      } else if (['showMyRemainingTime', 'showElapsedDuringBid'].includes(field)) {
+        val = val === 'true';
+      }
+      updateRoomConfig({ [field]: val });
+    });
+  });
+
+  btnStartGame.addEventListener('click', async () => {
+    unlockAudio();
+    await startGameFromLobby();
+  });
+
+  // 핵심: 지연 없는 pointerdown 입력 + 250ms 쿨타임
+  btnActionMain.addEventListener('pointerdown', async (e) => {
+    e.preventDefault();
+    unlockAudio();
+
+    const room = getRoomData();
+    const myId = getCurrentPlayerId();
+    if (!room || !myId) return;
+
+    const config = room.config || DEFAULT_CONFIG;
+    const now = performance.now();
+    if (now - lastActionClickTime < (config.cooldownMs || 250)) {
+      return; // 연타 방지
+    }
+    lastActionClickTime = now;
+
+    const status = room.meta?.status;
+    const me = room.players?.[myId];
+    if (!me || me.action === PLAYER_ACTION.ELIMINATED) return;
+
+    if (status === ROOM_STATUS.WAITING && me.action === PLAYER_ACTION.IDLE) {
+      playReadySound();
+      await setPlayerReady();
+    } else if (status === ROOM_STATUS.COUNTDOWN && me.action === PLAYER_ACTION.READY) {
+      playFoldSound();
+      await setPlayerFolded();
+    } else if (status === ROOM_STATUS.BIDDING && me.action === PLAYER_ACTION.READY) {
+      const releasedAt = getSyncedNow();
+      playReleaseSound();
+      await setPlayerReleased(releasedAt);
+    }
+  });
+
+  btnNextRound.addEventListener('click', async () => {
+    await proceedToNextRound();
+  });
+
+  btnOpenHistory.addEventListener('click', () => {
+    renderHistoryModal();
+    modalHistory.classList.remove('hidden');
+  });
+
+  btnCloseHistory.addEventListener('click', () => {
+    modalHistory.classList.add('hidden');
+  });
+}
+
+function handleRoomUpdate(room) {
+  if (!room) {
+    clearSession();
+    stopTimerLoop();
+    showView(viewLanding);
+    return;
+  }
+
+  if (room.meta?.isLobby) {
+    stopTimerLoop();
+    renderLobby(room);
+    showView(viewLobby);
+  } else {
+    requestWakeLock();
+    renderPlayView(room);
+    showView(viewPlay);
+  }
+}
+
+function renderLobby(room) {
+  const myId = getCurrentPlayerId();
+  const isHost = room.meta?.hostId === myId;
+  const players = room.players || {};
+  const config = room.config || DEFAULT_CONFIG;
+
+  lobbyRoomCode.textContent = getCurrentRoomId();
+  lobbyPlayerCount.textContent = `${Object.keys(players).length}/${config.maxPlayers}`;
+
+  lobbyPlayerList.innerHTML = Object.entries(players)
+    .map(([pid, p]) => {
+      const hostTag = p.isHost ? '<span class="gold-text" style="font-size:0.78rem;">HOST</span>' : '';
+      const meTag = pid === myId ? ' (나)' : '';
+      return `<div class="player-item">
+        <span>${p.name}${meTag}</span>
+        ${hostTag}
+      </div>`;
+    })
+    .join('');
+
+  // 설정값 동기화
+  Object.keys(DEFAULT_CONFIG).forEach((key) => {
+    const el = document.getElementById(`cfg-${key}`);
+    if (el && config[key] !== undefined) {
+      el.value = String(config[key]);
+      el.disabled = !isHost;
+    }
+  });
+
+  if (isHost) {
+    lobbyConfigPanel.classList.remove('hidden');
+    btnStartGame.classList.remove('hidden');
+    lobbyWaitMsg.classList.add('hidden');
+  } else {
+    lobbyConfigPanel.classList.add('hidden');
+    btnStartGame.classList.add('hidden');
+    lobbyWaitMsg.classList.remove('hidden');
+  }
+}
+
+function renderPlayView(room) {
+  const myId = getCurrentPlayerId();
+  const me = room.players?.[myId];
+  const players = room.players || {};
+  const config = room.config || DEFAULT_CONFIG;
+  const state = room.state || {};
+  const status = room.meta?.status;
+  const isHost = room.meta?.hostId === myId;
+
+  // 비네트 상태 클래스
+  document.body.classList.remove('state-countdown', 'state-bidding');
+  if (status === ROOM_STATUS.COUNTDOWN) document.body.classList.add('state-countdown');
+  if (status === ROOM_STATUS.BIDDING) document.body.classList.add('state-bidding');
+
+  // 상단 바
+  const curRound = String(state.currentRound || 1).padStart(2, '0');
+  const totRounds = String(config.totalRounds || 19).padStart(2, '0');
+  playRoundBadge.textContent = `ROUND ${curRound} / ${totRounds}`;
+  playMyTokens.textContent = me?.tokens || 0;
+
+  // LED 점등
+  playLedGroup.innerHTML = Object.values(players)
+    .map((p) => {
+      let cls = 'led-dot';
+      if (status === ROOM_STATUS.WAITING && p.action === PLAYER_ACTION.READY) cls += ' ready';
+      else if ((status === ROOM_STATUS.COUNTDOWN || status === ROOM_STATUS.BIDDING) && p.action === PLAYER_ACTION.READY) cls += ' bidding';
+      else if (p.action === PLAYER_ACTION.FOLDED || p.action === PLAYER_ACTION.RELEASED) cls += ' done';
+      return `<span class="${cls}" title="${p.name}"></span>`;
+    })
+    .join('');
+
+  // 내 잔여 시간 표시 (설정 허용 시)
+  if (config.showMyRemainingTime && me) {
+    const rem = getRemainingTimeSec(me, config);
+    playMyRemaining.textContent = `내 잔여 시간: ${formatMinutesSeconds(rem, config.timePrecision)}`;
+    playMyRemaining.classList.remove('hidden');
+  } else {
+    playMyRemaining.classList.add('hidden');
+  }
+
+  // 하단 버튼 상태
+  btnNextRound.classList.add('hidden');
+  btnActionMain.className = 'action-main-btn no-touch-select';
+  btnActionMain.disabled = false;
+
+  if (me?.action === PLAYER_ACTION.ELIMINATED) {
+    btnActionMain.disabled = true;
+    btnActionMain.innerHTML = `<span>시간 소진 (탈락)</span><span class="btn-sub">관전 중</span>`;
+  } else if (status === ROOM_STATUS.WAITING) {
+    if (me?.action === PLAYER_ACTION.READY) {
+      btnActionMain.disabled = true;
+      btnActionMain.classList.add('mode-ready');
+      btnActionMain.innerHTML = `<span>준비 완료</span><span class="btn-sub">다른 플레이어 대기 중...</span>`;
+    } else {
+      btnActionMain.classList.add('mode-ready');
+      btnActionMain.innerHTML = `<span>누르기 · 참가</span><span class="btn-sub">터치하여 라운드 준비</span>`;
+    }
+  } else if (status === ROOM_STATUS.COUNTDOWN) {
+    if (me?.action === PLAYER_ACTION.FOLDED) {
+      btnActionMain.disabled = true;
+      btnActionMain.innerHTML = `<span>포기 완료</span><span class="btn-sub">시간이 차감되지 않습니다</span>`;
+    } else {
+      btnActionMain.classList.add('mode-fold');
+      btnActionMain.innerHTML = `<span>포기 · 시간 보존</span><span class="btn-sub">카운트다운 중 터치 시 불참</span>`;
+    }
+  } else if (status === ROOM_STATUS.BIDDING) {
+    if (me?.action === PLAYER_ACTION.READY) {
+      btnActionMain.classList.add('mode-release');
+      btnActionMain.innerHTML = `<span>떼기 · 입찰 종료</span><span class="btn-sub">터치 즉시 시간 기록</span>`;
+    } else {
+      btnActionMain.disabled = true;
+      btnActionMain.innerHTML = `<span>입찰 종료됨</span><span class="btn-sub">다른 플레이어 종료 대기 중...</span>`;
+    }
+  } else if (status === ROOM_STATUS.RESULT) {
+    btnActionMain.disabled = true;
+    btnActionMain.innerHTML = `<span>라운드 종료</span><span class="btn-sub">${isHost ? '다음 라운드를 진행하세요' : '호스트 대기 중...'}</span>`;
+    if (isHost) {
+      btnNextRound.classList.remove('hidden');
+      btnNextRound.textContent =
+        state.currentRound >= config.totalRounds ? '최종 결과 보기' : '다음 라운드 진행';
+    }
+  } else if (status === ROOM_STATUS.FINISHED) {
+    btnActionMain.disabled = true;
+    btnActionMain.innerHTML = `<span>게임 종료</span><span class="btn-sub">수고하셨습니다</span>`;
+  }
+
+  // 중앙 영역 & 타이머 루프
+  if (status === ROOM_STATUS.COUNTDOWN || status === ROOM_STATUS.BIDDING) {
+    startTimerLoop((syncedNow) => updateLiveTimerFocus(room, syncedNow));
+  } else {
+    stopTimerLoop();
+    lastCountdownInt = null;
+    renderStaticFocus(room);
+  }
+}
+
+function updateLiveTimerFocus(room, syncedNow) {
+  const myId = getCurrentPlayerId();
+  const me = room.players?.[myId];
+  const config = room.config || DEFAULT_CONFIG;
+  const state = room.state || {};
+  const status = room.meta?.status;
+  const roundStartTime = state.roundStartTime;
+
+  if (!roundStartTime) return;
+
+  if (status === ROOM_STATUS.COUNTDOWN) {
+    const remainMs = roundStartTime - syncedNow;
+    if (remainMs <= 0) {
+      transitionToBiddingIfHost();
+      return;
+    }
+    const secCeil = Math.ceil(remainMs / 1000);
+    if (secCeil !== lastCountdownInt) {
+      lastCountdownInt = secCeil;
+      playCountdownTickSound(secCeil === 1);
+    }
+    playMainFocus.innerHTML = `
+      <div class="focus-label crimson-text">입찰 시작까지 (포기 가능)</div>
+      <div class="focus-big-number tabular-nums crimson-text">${secCeil}</div>
+      <div class="focus-sub">표식 ${state.carryOverTokens || 1}개</div>
+    `;
+  } else if (status === ROOM_STATUS.BIDDING) {
+    const elapsedSec = Math.max(0, (syncedNow - roundStartTime) / 1000);
+
+    // 잔여 시간 소진 자동 종료 체크
+    if (me && me.action === PLAYER_ACTION.READY) {
+      const rem = getRemainingTimeSec(me, config);
+      if (elapsedSec >= rem) {
+        playReleaseSound();
+        setPlayerReleased(syncedNow);
+      }
+    }
+
+    if (config.showElapsedDuringBid) {
+      const formatted = formatSeconds(elapsedSec, config.timePrecision);
+      playMainFocus.innerHTML = `
+        <div class="focus-label crimson-text">BIDDING IN PROGRESS</div>
+        <div class="focus-big-number tabular-nums">${formatted}<span style="font-size:2rem;">s</span></div>
+        <div class="focus-sub">원하는 시점에 [떼기]를 누르세요</div>
+      `;
+    } else {
+      playMainFocus.innerHTML = `
+        <div class="bidding-wave"><span class="crimson-text" style="font-weight:800;">BIDDING</span></div>
+        <div class="focus-sub">경과 시간 비공개 모드</div>
+      `;
+    }
+  }
+}
+
+function renderStaticFocus(room) {
+  const players = room.players || {};
+  const config = room.config || DEFAULT_CONFIG;
+  const state = room.state || {};
+  const status = room.meta?.status;
+
+  if (status === ROOM_STATUS.WAITING) {
+    const active = Object.values(players).filter((p) => p.action !== PLAYER_ACTION.ELIMINATED);
+    const readyCount = active.filter((p) => p.action === PLAYER_ACTION.READY).length;
+    playMainFocus.innerHTML = `
+      <div class="focus-label">ROUND ${state.currentRound || 1}</div>
+      <div class="focus-big-number tabular-nums" style="font-size:2.4rem;">대기 중 (${readyCount}/${active.length})</div>
+      <div class="focus-sub">이번 라운드 표식: <span class="gold-text">${state.carryOverTokens || 1}개</span></div>
+    `;
+  } else if (status === ROOM_STATUS.RESULT) {
+    const roundKey = `round_${state.currentRound}`;
+    const roundResult = room.history?.[roundKey];
+    if (!roundResult) return;
+
+    if (lastResultRoundPlayed !== roundKey) {
+      lastResultRoundPlayed = roundKey;
+      playResultSound(roundResult.isDraw);
+    }
+
+    const titleHtml = roundResult.isDraw
+      ? `<div class="focus-big-number crimson-text" style="font-size:2.4rem;">유찰 (동점/포기)</div>`
+      : `<div class="focus-big-number gold-text" style="font-size:2.4rem;">${roundResult.winnerName} 낙찰</div>`;
+
+    let bidsHtml = '';
+    if (config.revealLevel === 'standard' && roundResult.bids) {
+      const rows = Object.values(roundResult.bids)
+        .sort((a, b) => b.bidSec - a.bidSec)
+        .map((b) => {
+          const val = b.status === 'folded' ? '포기' : `${formatSeconds(b.bidSec, config.timePrecision)}s`;
+          return `<div class="result-bid-row"><span>${b.name}</span><span class="tabular-nums">${val}</span></div>`;
+        })
+        .join('');
+      bidsHtml = `<div class="result-bids-list">${rows}</div>`;
+    }
+
+    playMainFocus.innerHTML = `
+      <div class="focus-label">ROUND ${state.currentRound} 결과</div>
+      ${titleHtml}
+      ${bidsHtml}
+    `;
+  } else if (status === ROOM_STATUS.FINISHED) {
+    const sorted = Object.values(players).sort((a, b) => (b.tokens || 0) - (a.tokens || 0));
+    const rows = sorted
+      .map((p, idx) => {
+        const used = formatMinutesSeconds(p.totalUsedSec || 0, config.timePrecision);
+        return `<div class="result-bid-row">
+          <span>${idx + 1}. ${p.name}</span>
+          <span class="tabular-nums gold-text">◆ ${p.tokens || 0} <span class="muted-text">(사용 ${used})</span></span>
+        </div>`;
+      })
+      .join('');
+
+    playMainFocus.innerHTML = `
+      <div class="focus-label gold-text">FINAL RESULT</div>
+      <div class="focus-big-number gold-text" style="font-size:2.2rem;">최종 순위</div>
+      <div class="result-bids-list">${rows}</div>
+    `;
+  }
+}
+
+function renderHistoryModal() {
+  const room = getRoomData();
+  if (!room) return;
+  const history = room.history || {};
+  const config = room.config || DEFAULT_CONFIG;
+  const myId = getCurrentPlayerId();
+
+  const entries = Object.values(history).sort((a, b) => b.round - a.round);
+  if (entries.length === 0) {
+    historyModalBody.innerHTML = '<p class="muted-text" style="text-align:center;">아직 완료된 라운드가 없습니다.</p>';
+    return;
+  }
+
+  historyModalBody.innerHTML = entries
+    .map((r) => {
+      const outcome = r.isDraw
+        ? '<span class="crimson-text">유찰</span>'
+        : `<span class="gold-text">${r.winnerName} 낙찰 (+◆${r.tokensAwarded})</span>`;
+      const myBid = r.bids?.[myId];
+      const myText = myBid
+        ? myBid.status === 'folded'
+          ? '내 기록: 포기'
+          : `내 기록: ${formatSeconds(myBid.bidSec, config.timePrecision)}s`
+        : '';
+
+      return `<div class="history-card">
+        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
+          <strong>ROUND ${r.round}</strong>
+          ${outcome}
+        </div>
+        <div class="muted-text tabular-nums" style="font-size:0.8rem;">${myText}</div>
+      </div>`;
+    })
+    .join('');
+}
+
+function renderBoardMode(room) {
+  if (!room) return;
+  const config = room.config || DEFAULT_CONFIG;
+  const state = room.state || {};
+  const status = room.meta?.status || 'waiting';
+  const players = room.players || {};
+
+  boardRoundTitle.textContent = `ROUND ${String(state.currentRound || 1).padStart(2, '0')} / ${config.totalRounds}`;
+  boardStatusBadge.textContent = status.toUpperCase();
+
+  boardPlayersGrid.innerHTML = Object.values(players)
+    .map((p) => {
+      let cardCls = 'board-player-card';
+      if (p.action === PLAYER_ACTION.READY && status === ROOM_STATUS.WAITING) cardCls += ' is-ready';
+      if (p.action === PLAYER_ACTION.READY && (status === ROOM_STATUS.COUNTDOWN || status === ROOM_STATUS.BIDDING)) {
+        cardCls += ' is-bidding';
+      }
+
+      const usedStr =
+        status === ROOM_STATUS.FINISHED
+          ? `누적 사용: ${formatMinutesSeconds(p.totalUsedSec || 0, config.timePrecision)}`
+          : `상태: ${p.action.toUpperCase()}`;
+
+      return `<div class="${cardCls}">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong style="font-size:1.15rem;">${p.name}</strong>
+          <span class="gold-text tabular-nums" style="font-weight:800;">◆ ${p.tokens || 0}</span>
+        </div>
+        <div class="muted-text tabular-nums" style="font-size:0.88rem;">${usedStr}</div>
+      </div>`;
+    })
+    .join('');
+
+  const history = Object.values(room.history || {}).sort((a, b) => a.round - b.round);
+  boardHistoryGrid.innerHTML = history
+    .map((r) => {
+      const label = r.isDraw ? '유찰' : `${r.winnerName} (+${r.tokensAwarded})`;
+      return `<div class="history-card">
+        <div class="muted-text" style="font-size:0.75rem;">ROUND ${r.round}</div>
+        <div style="font-weight:700; margin-top:4px;">${label}</div>
+      </div>`;
+    })
+    .join('');
+}
+
+init();

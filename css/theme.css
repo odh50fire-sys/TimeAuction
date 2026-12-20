@@ -1,0 +1,199 @@
+/* 《데블스 플랜 2》 시간 경매 테마 스타일 */
+:root {
+  --bg-deep: #0A0A0C;
+  --bg-charcoal: #141418;
+  --bg-panel: #19191F;
+  --bg-panel-elevated: #22222A;
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-gold: rgba(201, 164, 92, 0.45);
+
+  --gold: #C9A45C;
+  --gold-bright: #E5C57E;
+  --gold-dim: rgba(201, 164, 92, 0.16);
+
+  --crimson: #D92B2B;
+  --crimson-bright: #FF3B3B;
+  --crimson-dim: rgba(217, 43, 43, 0.18);
+
+  --text-primary: #F2F2F5;
+  --text-muted: #6B6B76;
+  --text-secondary: #A0A0AC;
+
+  --font-sans: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at 50% 20%, var(--bg-charcoal) 0%, var(--bg-deep) 100%);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* 미세한 그리드 텍스처 오버레이 */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+  background-size: 32px 32px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 숫자 고정폭 정렬 */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 오터치 방지 (하단 액션 버튼용) */
+.no-touch-select {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* 비네트 펄스 (countdown / bidding) */
+.vignette-overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+body.state-countdown .vignette-overlay,
+body.state-bidding .vignette-overlay {
+  opacity: 1;
+  animation: vignettePulse 1.2s ease-in-out infinite;
+}
+
+@keyframes vignettePulse {
+  0%, 100% {
+    box-shadow: inset 0 0 60px rgba(217, 43, 43, 0.25);
+  }
+  50% {
+    box-shadow: inset 0 0 130px rgba(217, 43, 43, 0.65);
+  }
+}
+
+/* 붉은 파동 애니메이션 (경과 시간 비공개 시) */
+.bidding-wave {
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  border: 2px solid var(--crimson);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  margin: 0 auto 16px;
+}
+
+.bidding-wave::after {
+  content: '';
+  position: absolute;
+  inset: -12px;
+  border-radius: 50%;
+  border: 1px solid rgba(217, 43, 43, 0.5);
+  animation: rippleOut 1.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+@keyframes rippleOut {
+  0% {
+    transform: scale(0.9);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.45);
+    opacity: 0;
+  }
+}
+
+/* 공통 버튼 및 입력 스타일 */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 18px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-panel-elevated);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.2s ease, border-color 0.2s ease;
+}
+
+.btn:active {
+  transform: scale(0.98);
+}
+
+.btn-gold {
+  background: linear-gradient(135deg, rgba(201, 164, 92, 0.25), rgba(201, 164, 92, 0.1));
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.btn-crimson {
+  background: linear-gradient(135deg, rgba(217, 43, 43, 0.35), rgba(217, 43, 43, 0.15));
+  border-color: var(--crimson);
+  color: #fff;
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: var(--border-subtle);
+  color: var(--text-secondary);
+}
+
+.btn-sm {
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  border-radius: 8px;
+}
+
+.btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  transform: none;
+}
+
+input[type="text"],
+input[type="number"],
+select {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-size: 0.95rem;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--gold);
+}
+
+.gold-text { color: var(--gold); }
+.crimson-text { color: var(--crimson-bright); }
+.muted-text { color: var(--text-muted); }
