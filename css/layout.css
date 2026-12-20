@@ -548,8 +548,41 @@
   box-shadow: 0 0 20px rgba(217, 43, 43, 0.25);
 }
 
-.board-history-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 10px;
+.board-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 12px;
+}
+
+.board-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  text-align: center;
+}
+
+.board-table th,
+.board-table td {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+}
+
+.board-table th {
+  background: var(--bg-deep);
+  color: var(--gold);
+  font-weight: 700;
+}
+
+.board-table td.cell-winner {
+  background: var(--gold-dim);
+  color: var(--gold-bright);
+  font-weight: 800;
+}
+
+.board-table tr.row-summary td {
+  background: var(--bg-deep);
+  font-weight: 700;
 }

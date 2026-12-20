@@ -84,7 +84,7 @@ const historyModalBody = document.getElementById('history-modal-body');
 const boardRoundTitle = document.getElementById('board-round-title');
 const boardStatusBadge = document.getElementById('board-status-badge');
 const boardPlayersGrid = document.getElementById('board-players-grid');
-const boardHistoryGrid = document.getElementById('board-history-grid');
+const boardHistoryTable = document.getElementById('board-history-table');
 
 let lastActionClickTime = 0;
 let lastCountdownInt = null;
@@ -736,16 +736,53 @@ function renderBoardMode(room) {
     })
     .join('');
 
+  const playerEntries = Object.entries(players);
   const history = Object.values(room.history || {}).sort((a, b) => a.round - b.round);
-  boardHistoryGrid.innerHTML = history
-    .map((r) => {
-      const label = r.isDraw ? '유찰' : `${r.winnerName} (+${r.tokensAwarded})`;
-      return `<div class="history-card">
-        <div class="muted-text" style="font-size:0.75rem;">ROUND ${r.round}</div>
-        <div style="font-weight:700; margin-top:4px;">${label}</div>
-      </div>`;
-    })
-    .join('');
+
+  if (boardHistoryTable) {
+    const headerCols = playerEntries.map(([, p]) => `<th>${p.name}</th>`).join('');
+    const bodyRows = history
+      .map((r) => {
+        const cols = playerEntries
+          .map(([pid]) => {
+            const bid = r.bids?.[pid];
+            const isWin = !r.isDraw && r.winnerId === pid;
+            let text = '-';
+            if (bid && bid.status !== 'folded') {
+              text = `${formatSeconds(bid.bidSec, config.timePrecision)}s`;
+            }
+            return `<td class="tabular-nums ${isWin ? 'cell-winner' : ''}">${text}</td>`;
+          })
+          .join('');
+        return `<tr><td class="muted-text tabular-nums"><strong>${r.round}R</strong></td>${cols}</tr>`;
+      })
+      .join('');
+
+    const winRowCols = playerEntries
+      .map(([, p]) => `<td class="gold-text tabular-nums">◆ ${p.tokens || 0}</td>`)
+      .join('');
+
+    const remRowCols = playerEntries
+      .map(([, p]) => {
+        const rem = getRemainingTimeSec(p, config);
+        const mins = Math.floor(rem / 60);
+        const secs = formatSeconds(rem % 60, config.timePrecision);
+        const remStr = mins > 0 ? `${mins}분 ${secs}초` : `${secs}초`;
+        return `<td class="tabular-nums">${remStr}</td>`;
+      })
+      .join('');
+
+    boardHistoryTable.innerHTML = `
+      <thead>
+        <tr><th>라운드</th>${headerCols}</tr>
+      </thead>
+      <tbody>
+        ${bodyRows}
+        <tr class="row-summary"><td>총 승리</td>${winRowCols}</tr>
+        <tr class="row-summary"><td>남은 시간</td>${remRowCols}</tr>
+      </tbody>
+    `;
+  }
 }
 
 init();
