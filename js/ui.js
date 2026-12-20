@@ -13,7 +13,7 @@ import {
   setPlayerFolded,
   setPlayerReleased,
   transitionToBiddingIfHost,
-  proceedToNextRound,
+  setPlayerNextRoundReady,
   getCurrentRoomId,
   getCurrentPlayerId,
   getRoomData,
@@ -246,7 +246,7 @@ function bindEvents() {
   });
 
   btnNextRound.addEventListener('click', async () => {
-    await proceedToNextRound();
+    await setPlayerNextRoundReady();
   });
 
   btnOpenHistory.addEventListener('click', () => {
@@ -406,12 +406,21 @@ function renderPlayView(room) {
       btnActionMain.innerHTML = `<span>입찰 종료됨</span><span class="btn-sub">다른 플레이어 종료 대기 중...</span>`;
     }
   } else if (status === ROOM_STATUS.RESULT) {
+    const active = Object.values(players).filter((p) => p.action !== PLAYER_ACTION.ELIMINATED);
+    const nextReadyCount = active.filter((p) => p.action === PLAYER_ACTION.READY).length;
+    const isMeReady = me?.action === PLAYER_ACTION.READY;
+
     btnActionMain.disabled = true;
-    btnActionMain.innerHTML = `<span>라운드 종료</span><span class="btn-sub">${isHost ? '다음 라운드를 진행하세요' : '호스트 대기 중...'}</span>`;
-    if (isHost) {
-      btnNextRound.classList.remove('hidden');
+    btnActionMain.innerHTML = `<span>라운드 종료</span><span class="btn-sub">다음 라운드 준비 중 (${nextReadyCount}/${active.length})</span>`;
+
+    btnNextRound.classList.remove('hidden');
+    if (isMeReady) {
+      btnNextRound.disabled = true;
+      btnNextRound.textContent = `준비 완료 · 다른 유저 대기 중 (${nextReadyCount}/${active.length})`;
+    } else {
+      btnNextRound.disabled = false;
       btnNextRound.textContent =
-        state.currentRound >= config.totalRounds ? '최종 결과 보기' : '다음 라운드 진행';
+        state.currentRound >= config.totalRounds ? '최종 결과 보기' : '다음 라운드 준비';
     }
   } else if (status === ROOM_STATUS.FINISHED) {
     btnActionMain.disabled = true;
@@ -420,7 +429,7 @@ function renderPlayView(room) {
 
   // 중앙 영역 & 타이머 루프
   if (status === ROOM_STATUS.COUNTDOWN || status === ROOM_STATUS.BIDDING) {
-    startTimerLoop((syncedNow) => updateLiveTimerFocus(room, syncedNow));
+    startTimerLoop((syncedNow) => updateLiveTimerFocus(syncedNow));
   } else {
     stopTimerLoop();
     lastCountdownInt = null;
@@ -428,7 +437,12 @@ function renderPlayView(room) {
   }
 }
 
-function updateLiveTimerFocus(room, syncedNow) {
+function updateLiveTimerFocus(syncedNow) {
+  const room = getRoomData();
+  if (!room) {
+    stopTimerLoop();
+    return;
+  }
   const myId = getCurrentPlayerId();
   const me = room.players?.[myId];
   const config = room.config || DEFAULT_CONFIG;
@@ -436,6 +450,10 @@ function updateLiveTimerFocus(room, syncedNow) {
   const status = room.meta?.status;
   const roundStartTime = state.roundStartTime;
 
+  if (status !== ROOM_STATUS.COUNTDOWN && status !== ROOM_STATUS.BIDDING) {
+    stopTimerLoop();
+    return;
+  }
   if (!roundStartTime) return;
 
   if (status === ROOM_STATUS.COUNTDOWN) {

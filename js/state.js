@@ -334,7 +334,32 @@ async function evaluateHostTransitions(roomId, data) {
         isTransitioning = false;
       }
     }
+    return;
   }
+
+  // 3. RESULT -> WAITING / FINISHED (모든 생존 플레이어가 다음 라운드 준비 완료)
+  if (status === ROOM_STATUS.RESULT) {
+    const allNextReady = activePlayers.every(([, p]) => p.action === PLAYER_ACTION.READY);
+    if (allNextReady) {
+      isTransitioning = true;
+      try {
+        await proceedToNextRound();
+      } finally {
+        isTransitioning = false;
+      }
+    }
+  }
+}
+
+/**
+ * 플레이어 액션: RESULT 화면에서 [다음 라운드 준비]
+ */
+export async function setPlayerNextRoundReady() {
+  if (!currentRoomId || !currentPlayerId) return;
+  const db = getDb();
+  await update(ref(db, `rooms/${currentRoomId}/players/${currentPlayerId}`), {
+    action: PLAYER_ACTION.READY
+  });
 }
 
 /**
