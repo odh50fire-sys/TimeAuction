@@ -515,11 +515,11 @@ async function finalizeRound(roomId, data) {
 }
 
 /**
- * 호스트: 다음 라운드 진행 또는 게임 종료
+ * 호스트 또는 강제 진행: 다음 라운드 진행 또는 게임 종료
  */
-export async function proceedToNextRound() {
+export async function proceedToNextRound(force = false) {
   if (!currentRoomId || !roomDataCache) return;
-  if (roomDataCache.meta?.hostId !== currentPlayerId) return;
+  if (!force && roomDataCache.meta?.hostId !== currentPlayerId) return;
 
   const db = getDb();
   const config = roomDataCache.config || DEFAULT_CONFIG;

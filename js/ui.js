@@ -14,6 +14,7 @@ import {
   setPlayerReleased,
   transitionToBiddingIfHost,
   setPlayerNextRoundReady,
+  proceedToNextRound,
   getCurrentRoomId,
   getCurrentPlayerId,
   getRoomData,
@@ -73,6 +74,7 @@ const playMainFocus = document.getElementById('play-main-focus');
 const playMyRemaining = document.getElementById('play-my-remaining');
 const btnActionMain = document.getElementById('btn-action-main');
 const btnNextRound = document.getElementById('btn-next-round');
+const btnForceNext = document.getElementById('btn-force-next');
 const btnOpenHistory = document.getElementById('btn-open-history');
 const btnExitPlay = document.getElementById('btn-exit-play');
 
@@ -278,6 +280,10 @@ function bindEvents() {
     await setPlayerNextRoundReady();
   });
 
+  btnForceNext?.addEventListener('click', async () => {
+    await proceedToNextRound(true);
+  });
+
   btnOpenHistory.addEventListener('click', () => {
     renderHistoryModal();
     modalHistory.classList.remove('hidden');
@@ -414,6 +420,7 @@ function renderPlayView(room) {
   // 하단 버튼 상태
   btnActionMain.classList.remove('hidden');
   btnNextRound.classList.add('hidden');
+  btnForceNext?.classList.add('hidden');
   btnActionMain.className = 'action-main-btn no-touch-select';
   btnActionMain.disabled = false;
 
@@ -452,6 +459,7 @@ function renderPlayView(room) {
 
     btnActionMain.classList.add('hidden');
     btnNextRound.classList.remove('hidden');
+    btnForceNext?.classList.remove('hidden');
 
     const mainLabel = isMeReady
       ? '다음 라운드 준비 완료'
