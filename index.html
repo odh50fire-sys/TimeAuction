@@ -84,11 +84,22 @@
             <input type="number" id="cfg-totalRounds" min="1" max="19" />
           </div>
           <div class="config-item">
-            <label for="cfg-initialTimeSec">초기 지급 시간</label>
+            <label for="cfg-initialTimeSec">초기 지급 시간 (1~15분)</label>
             <select id="cfg-initialTimeSec">
+              <option value="60">1분 (60초)</option>
+              <option value="120">2분 (120초)</option>
               <option value="180">3분 (180초)</option>
+              <option value="240">4분 (240초)</option>
               <option value="300">5분 (300초)</option>
+              <option value="360">6분 (360초)</option>
+              <option value="420">7분 (420초)</option>
+              <option value="480">8분 (480초)</option>
+              <option value="540">9분 (540초)</option>
               <option value="600">10분 (600초)</option>
+              <option value="660">11분 (660초)</option>
+              <option value="720">12분 (720초)</option>
+              <option value="780">13분 (780초)</option>
+              <option value="840">14분 (840초)</option>
               <option value="900">15분 (900초)</option>
             </select>
           </div>

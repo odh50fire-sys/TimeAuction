@@ -412,17 +412,23 @@ function renderPlayView(room) {
   btnActionMain.className = 'action-main-btn no-touch-select';
   btnActionMain.disabled = false;
 
+  const myRemSec = me ? getRemainingTimeSec(me, config) : 0;
+
   if (me?.action === PLAYER_ACTION.ELIMINATED) {
     btnActionMain.disabled = true;
-    btnActionMain.innerHTML = `<span>시간 소진 (탈락)</span><span class="btn-sub">관전 중</span>`;
+    btnActionMain.innerHTML = `<span>시간 소진</span><span class="btn-sub">남은 시간이 0초입니다</span>`;
   } else if (status === ROOM_STATUS.WAITING) {
     if (me?.action === PLAYER_ACTION.READY) {
       btnActionMain.disabled = true;
       btnActionMain.classList.add('mode-ready');
-      btnActionMain.innerHTML = `<span>준비 완료</span><span class="btn-sub">다른 플레이어 대기 중...</span>`;
+      btnActionMain.innerHTML = `<span>준비 완료</span><span class="btn-sub">${
+        myRemSec <= 0 ? '남은 시간이 0초이므로 자동 입찰 종료됩니다' : '다른 플레이어 대기 중...'
+      }</span>`;
     } else {
       btnActionMain.classList.add('mode-ready');
-      btnActionMain.innerHTML = `<span>누르기 · 참가</span><span class="btn-sub">터치하여 라운드 준비</span>`;
+      btnActionMain.innerHTML = `<span>누르기 · 참가</span><span class="btn-sub">${
+        myRemSec <= 0 ? '남은 시간이 0초입니다 (참가 시 자동 0초 처리)' : '터치하여 라운드 준비'
+      }</span>`;
     }
   } else if (status === ROOM_STATUS.COUNTDOWN) {
     if (me?.action === PLAYER_ACTION.FOLDED) {
@@ -430,7 +436,9 @@ function renderPlayView(room) {
       btnActionMain.innerHTML = `<span>포기 완료</span><span class="btn-sub">시간이 차감되지 않습니다</span>`;
     } else {
       btnActionMain.classList.add('mode-fold');
-      btnActionMain.innerHTML = `<span>포기 · 시간 보존</span><span class="btn-sub">카운트다운 중 터치 시 불참</span>`;
+      btnActionMain.innerHTML = `<span>포기 · 시간 보존</span><span class="btn-sub">${
+        myRemSec <= 0 ? '남은 시간이 0초이므로 시작 즉시 강제 떼기됩니다' : '카운트다운 중 터치 시 불참'
+      }</span>`;
     }
   } else if (status === ROOM_STATUS.BIDDING) {
     if (me?.action === PLAYER_ACTION.READY) {
@@ -438,7 +446,11 @@ function renderPlayView(room) {
       btnActionMain.innerHTML = `<span>떼기 · 입찰 종료</span><span class="btn-sub">터치 즉시 시간 기록</span>`;
     } else {
       btnActionMain.disabled = true;
-      btnActionMain.innerHTML = `<span>입찰 종료됨</span><span class="btn-sub">다른 플레이어 종료 대기 중...</span>`;
+      const reasonSub =
+        myRemSec <= 0 || (me?.lastBidSec || 0) >= myRemSec
+          ? '남은 시간이 0초가 되어 강제 입찰 종료되었습니다'
+          : '다른 플레이어 종료 대기 중...';
+      btnActionMain.innerHTML = `<span>입찰 종료됨</span><span class="btn-sub">${reasonSub}</span>`;
     }
   } else if (status === ROOM_STATUS.RESULT) {
     const active = Object.values(players).filter((p) => p.action !== PLAYER_ACTION.ELIMINATED);

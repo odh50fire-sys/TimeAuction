@@ -541,9 +541,8 @@ export async function proceedToNextRound(force = false) {
   };
 
   const players = roomDataCache.players || {};
-  Object.entries(players).forEach(([pid, p]) => {
-    const remaining = getRemainingTimeSec(p, config);
-    updates[`players/${pid}/action`] = remaining <= 0 ? PLAYER_ACTION.ELIMINATED : PLAYER_ACTION.IDLE;
+  Object.entries(players).forEach(([pid]) => {
+    updates[`players/${pid}/action`] = PLAYER_ACTION.IDLE;
     updates[`players/${pid}/lastBidSec`] = 0.0;
     updates[`players/${pid}/releasedAt`] = null;
   });
