@@ -581,16 +581,19 @@ function renderStaticFocus(room) {
       })
       .join('');
 
-    // 하단: 내 라운드별 소모 시간 (설정 허용 시에만 표시, 포기 시 '-' 표시)
+    // 하단: 내 라운드별 소모 시간 (설정 허용 시에만 표시, 포기 시 '-' 표시, 최신 라운드 내림차순)
     let myHistorySection = '';
     if (config.showMyRoundHistory !== false) {
-      const historyEntries = Object.values(room.history || {}).sort((a, b) => a.round - b.round);
+      const historyEntries = Object.values(room.history || {}).sort((a, b) => b.round - a.round);
       const myHistoryHtml = historyEntries
         .map((r) => {
           const myBid = r.bids?.[myId];
           let valStr = '-';
           if (myBid && myBid.status !== 'folded') {
-            valStr = `${formatSeconds(myBid.bidSec, config.timePrecision)}s`;
+            const totalSec = myBid.bidSec || 0;
+            const mins = Math.floor(totalSec / 60);
+            const secs = formatSeconds(totalSec % 60, config.timePrecision);
+            valStr = mins > 0 ? `${mins}분 ${secs}초` : `${secs}초`;
           }
           return `<div class="my-round-row">
             <span class="muted-text">${r.round}R</span>
