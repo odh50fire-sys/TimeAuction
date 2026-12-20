@@ -489,8 +489,8 @@ async function finalizeRound(roomId, data) {
   let tokensAwarded = 0;
   let nextCarryOver = 1;
 
-  if (topPlayers.length === 0) {
-    // 전원 포기 -> 유찰
+  if (topPlayers.length === 0 || maxBid <= 0) {
+    // 전원 포기 또는 전원 0초 -> 유찰
     isDraw = true;
     if (config.tieRule === 'rollover') {
       nextCarryOver = carryOverTokens + 1;
