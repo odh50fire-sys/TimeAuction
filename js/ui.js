@@ -163,21 +163,20 @@ function bindEvents() {
     }
   });
 
-  btnLeaveRoom.addEventListener('click', () => {
-    clearSession();
-    stopTimerLoop();
-    releaseWakeLock();
-    document.body.classList.remove('state-countdown', 'state-bidding');
+  function exitToLanding() {
+    try {
+      clearSession();
+      stopTimerLoop();
+      releaseWakeLock();
+      document.body.classList.remove('state-countdown', 'state-bidding');
+    } catch (e) {
+      console.error('[Exit error]', e);
+    }
     showView(viewLanding);
-  });
+  }
 
-  btnExitPlay.addEventListener('click', () => {
-    clearSession();
-    stopTimerLoop();
-    releaseWakeLock();
-    document.body.classList.remove('state-countdown', 'state-bidding');
-    showView(viewLanding);
-  });
+  btnLeaveRoom?.addEventListener('click', exitToLanding);
+  btnExitPlay?.addEventListener('click', exitToLanding);
 
   // 호스트 설정 변경 바인딩
   const cfgFields = [
