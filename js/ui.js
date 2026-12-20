@@ -71,6 +71,7 @@ const playMyRemaining = document.getElementById('play-my-remaining');
 const btnActionMain = document.getElementById('btn-action-main');
 const btnNextRound = document.getElementById('btn-next-round');
 const btnOpenHistory = document.getElementById('btn-open-history');
+const btnExitPlay = document.getElementById('btn-exit-play');
 
 const modalHistory = document.getElementById('modal-history');
 const btnCloseHistory = document.getElementById('btn-close-history');
@@ -166,6 +167,15 @@ function bindEvents() {
     clearSession();
     stopTimerLoop();
     releaseWakeLock();
+    document.body.classList.remove('state-countdown', 'state-bidding');
+    showView(viewLanding);
+  });
+
+  btnExitPlay.addEventListener('click', () => {
+    clearSession();
+    stopTimerLoop();
+    releaseWakeLock();
+    document.body.classList.remove('state-countdown', 'state-bidding');
     showView(viewLanding);
   });
 
