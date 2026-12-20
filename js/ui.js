@@ -526,11 +526,15 @@ function updateLiveTimerFocus(syncedNow) {
     const elapsedSec = Math.max(0, (syncedNow - roundStartTime) / 1000);
 
     // 잔여 시간 소진 자동 종료 체크
-    if (me && me.action === PLAYER_ACTION.READY) {
+    let forceStoppedNotice = '';
+    if (me) {
       const rem = getRemainingTimeSec(me, config);
-      if (elapsedSec >= rem) {
+      if (me.action === PLAYER_ACTION.READY && elapsedSec >= rem) {
         playReleaseSound();
         setPlayerReleased(syncedNow);
+        forceStoppedNotice = `<div class="crimson-text" style="font-size:1.25rem; font-weight:800; margin-top:14px;">남은시간이 없어 강제 종료됨</div>`;
+      } else if (me.action === PLAYER_ACTION.RELEASED && (rem <= 0 || (me.lastBidSec || 0) >= rem)) {
+        forceStoppedNotice = `<div class="crimson-text" style="font-size:1.25rem; font-weight:800; margin-top:14px;">남은시간이 없어 강제 종료됨</div>`;
       }
     }
 
@@ -539,12 +543,12 @@ function updateLiveTimerFocus(syncedNow) {
       playMainFocus.innerHTML = `
         <div class="focus-label crimson-text">BIDDING IN PROGRESS</div>
         <div class="focus-big-number tabular-nums">${formatted}<span style="font-size:2rem;">s</span></div>
-        <div class="focus-sub">원하는 시점에 [떼기]를 누르세요</div>
+        ${forceStoppedNotice || '<div class="focus-sub">원하는 시점에 [떼기]를 누르세요</div>'}
       `;
     } else {
       playMainFocus.innerHTML = `
         <div class="bidding-wave"><span class="crimson-text" style="font-weight:800;">BIDDING</span></div>
-        <div class="focus-sub">경과 시간 비공개 모드</div>
+        ${forceStoppedNotice || '<div class="focus-sub">경과 시간 비공개 모드</div>'}
       `;
     }
   }
