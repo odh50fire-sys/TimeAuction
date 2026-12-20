@@ -68,7 +68,6 @@ const btnOpenBoard = document.getElementById('btn-open-board');
 const btnLeaveRoom = document.getElementById('btn-leave-room');
 
 const playRoundBadge = document.getElementById('play-round-badge');
-const playLedGroup = document.getElementById('play-led-group');
 const playMyTokens = document.getElementById('play-my-tokens');
 const playMainFocus = document.getElementById('play-main-focus');
 const playMyRemaining = document.getElementById('play-my-remaining');
@@ -396,17 +395,6 @@ function renderPlayView(room) {
   const totRounds = String(config.totalRounds || 19).padStart(2, '0');
   playRoundBadge.textContent = `ROUND ${curRound} / ${totRounds}`;
   playMyTokens.textContent = me?.tokens || 0;
-
-  // LED 점등
-  playLedGroup.innerHTML = Object.values(players)
-    .map((p) => {
-      let cls = 'led-dot';
-      if (status === ROOM_STATUS.WAITING && p.action === PLAYER_ACTION.READY) cls += ' ready';
-      else if ((status === ROOM_STATUS.COUNTDOWN || status === ROOM_STATUS.BIDDING) && p.action === PLAYER_ACTION.READY) cls += ' bidding';
-      else if (p.action === PLAYER_ACTION.FOLDED || p.action === PLAYER_ACTION.RELEASED) cls += ' done';
-      return `<span class="${cls}" title="${p.name}"></span>`;
-    })
-    .join('');
 
   // 내 잔여 시간 표시 (설정 허용 시)
   if (config.showMyRemainingTime && me) {
