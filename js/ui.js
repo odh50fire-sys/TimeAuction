@@ -126,20 +126,22 @@ function init() {
     }
   }
 
+  bindEvents();
+
   // 새로고침 세션 복원
   const saved = loadSavedSession();
   if (saved.roomId && saved.playerId && isFirebaseConfigured()) {
     restoreSessionIds(saved.roomId, saved.playerId);
     subscribeRoom(saved.roomId, handleRoomUpdate);
   }
-
-  bindEvents();
 }
 
 function bindEvents() {
   btnCreateRoom.addEventListener('click', async () => {
     unlockAudio();
     landingError.textContent = '';
+    btnCreateRoom.disabled = true;
+    btnCreateRoom.textContent = '방 생성 중...';
     try {
       localStorage.setItem('ta_last_nickname', inputNickname.value.trim());
     } catch (_) {}
@@ -150,7 +152,10 @@ function bindEvents() {
       } catch (_) {}
       subscribeRoom(roomId, handleRoomUpdate);
     } catch (err) {
-      landingError.textContent = err.message;
+      landingError.textContent = err.message || '방 생성 중 오류가 발생했습니다.';
+    } finally {
+      btnCreateRoom.disabled = false;
+      btnCreateRoom.textContent = '방 만들기 (호스트)';
     }
   });
 
