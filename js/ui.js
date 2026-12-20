@@ -20,7 +20,8 @@ import {
   getRemainingTimeSec,
   loadSavedSession,
   restoreSessionIds,
-  clearSession
+  clearSession,
+  leaveRoomAndCleanup
 } from './state.js';
 import {
   formatSeconds,
@@ -183,14 +184,15 @@ function bindEvents() {
     }
   });
 
-  function exitToLanding() {
+  async function exitToLanding() {
     try {
-      clearSession();
       stopTimerLoop();
       releaseWakeLock();
       document.body.classList.remove('state-countdown', 'state-bidding');
+      await leaveRoomAndCleanup();
     } catch (e) {
       console.error('[Exit error]', e);
+      clearSession();
     }
     showView(viewLanding);
   }

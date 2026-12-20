@@ -8,7 +8,8 @@ import {
   onValue,
   set,
   get,
-  update
+  update,
+  remove
 } from './firebase-config.js';
 import { DEFAULT_CONFIG, ROOM_STATUS, PLAYER_ACTION } from './config.js';
 import { quantizeTime } from './timer.js';
@@ -176,6 +177,41 @@ export function clearSession() {
 export function restoreSessionIds(roomId, playerId) {
   currentRoomId = roomId;
   currentPlayerId = playerId;
+}
+
+/**
+ * 방 나가기: Firebase 참가자 목록에서 삭제 및 호스트 위임 후 세션 초기화
+ */
+export async function leaveRoomAndCleanup() {
+  const roomId = currentRoomId;
+  const playerId = currentPlayerId;
+  const data = roomDataCache;
+
+  clearSession();
+
+  if (!roomId || !playerId) return;
+  const db = getDb();
+  if (!db) return;
+
+  try {
+    const players = data?.players || {};
+    const remainingIds = Object.keys(players).filter((id) => id !== playerId);
+
+    if (remainingIds.length === 0) {
+      await remove(ref(db, `rooms/${roomId}`));
+    } else {
+      await remove(ref(db, `rooms/${roomId}/players/${playerId}`));
+      if (data?.meta?.hostId === playerId) {
+        const nextHostId = remainingIds[0];
+        await update(ref(db, `rooms/${roomId}`), {
+          'meta/hostId': nextHostId,
+          [`players/${nextHostId}/isHost`]: true
+        });
+      }
+    }
+  } catch (err) {
+    console.error('[leaveRoomAndCleanup]', err);
+  }
 }
 
 /**
