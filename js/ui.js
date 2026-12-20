@@ -392,6 +392,7 @@ function renderPlayView(room) {
   }
 
   // 하단 버튼 상태
+  btnActionMain.classList.remove('hidden');
   btnNextRound.classList.add('hidden');
   btnActionMain.className = 'action-main-btn no-touch-select';
   btnActionMain.disabled = false;
@@ -429,18 +430,20 @@ function renderPlayView(room) {
     const nextReadyCount = active.filter((p) => p.action === PLAYER_ACTION.READY).length;
     const isMeReady = me?.action === PLAYER_ACTION.READY;
 
-    btnActionMain.disabled = true;
-    btnActionMain.innerHTML = `<span>라운드 종료</span><span class="btn-sub">다음 라운드 준비 중 (${nextReadyCount}/${active.length})</span>`;
-
+    btnActionMain.classList.add('hidden');
     btnNextRound.classList.remove('hidden');
-    if (isMeReady) {
-      btnNextRound.disabled = true;
-      btnNextRound.textContent = `준비 완료 · 다른 유저 대기 중 (${nextReadyCount}/${active.length})`;
-    } else {
-      btnNextRound.disabled = false;
-      btnNextRound.textContent =
-        state.currentRound >= config.totalRounds ? '최종 결과 보기' : '다음 라운드 준비';
-    }
+
+    const mainLabel = isMeReady
+      ? '다음 라운드 준비 완료'
+      : state.currentRound >= config.totalRounds
+      ? '최종 결과 보기'
+      : '다음 라운드 준비';
+
+    btnNextRound.disabled = isMeReady;
+    btnNextRound.innerHTML = `<div style="display:flex; flex-direction:column; align-items:center; gap:4px;">
+      <span style="font-size:1.05rem; font-weight:800;">${mainLabel}</span>
+      <span style="font-size:0.8rem; opacity:0.85;">준비 완료 유저 (${nextReadyCount} / ${active.length}명)</span>
+    </div>`;
   } else if (status === ROOM_STATUS.FINISHED) {
     btnActionMain.disabled = true;
     btnActionMain.innerHTML = `<span>게임 종료</span><span class="btn-sub">수고하셨습니다</span>`;
