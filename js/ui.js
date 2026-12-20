@@ -526,19 +526,21 @@ function renderStaticFocus(room) {
 
     const headerLabel =
       status === ROOM_STATUS.FINISHED
-        ? '<div class="focus-label gold-text">FINAL RESULT · 최종 결과</div>'
-        : `<div class="focus-label">ROUND ${state.currentRound} 결과 · ${
-            roundResult?.isDraw
-              ? '<span class="crimson-text">유찰</span>'
-              : `<span class="gold-text">${roundResult?.winnerName || ''} 낙찰</span>`
-          }</div>`;
+        ? `<div class="focus-label gold-text">FINAL RESULT · 최종 결과</div>
+           <div class="focus-big-number gold-text" style="font-size:2.2rem; margin-bottom:10px;">게임 종료</div>`
+        : roundResult?.isDraw
+        ? `<div class="focus-label">ROUND ${state.currentRound} 결과</div>
+           <div class="focus-big-number crimson-text" style="font-size:2rem; margin-bottom:10px;">유찰 (동점/포기)</div>`
+        : `<div class="focus-label">ROUND ${state.currentRound} 결과</div>
+           <div class="focus-big-number gold-text" style="font-size:1.9rem; margin-bottom:10px;">${roundResult?.winnerName || ''} 낙찰 (${formatSeconds(
+            roundResult?.bids?.[roundResult?.winnerId]?.bidSec || 0,
+            config.timePrecision
+          )}s)</div>`;
 
-    // 상단: 모든 유저의 라운드 우승 횟수 및 남은 시간
+    // 상단: 전체 유저 현황 (남은 시간은 비공개 - 닉네임과 우승 횟수만 표시)
     const standingsHtml = Object.entries(players)
       .sort(([, a], [, b]) => (b.tokens || 0) - (a.tokens || 0))
       .map(([pid, p]) => {
-        const rem = getRemainingTimeSec(p, config);
-        const remStr = formatMinutesSeconds(rem, config.timePrecision);
         const isWinner = roundResult && roundResult.winnerId === pid;
         const meMark = pid === myId ? ' (나)' : '';
         return `<div class="standing-card ${isWinner ? 'is-winner' : ''}">
@@ -546,7 +548,6 @@ function renderStaticFocus(room) {
             <strong>${p.name}${meMark}</strong>
             <span class="gold-text tabular-nums">◆ ${p.tokens || 0}</span>
           </div>
-          <div class="muted-text tabular-nums" style="font-size:0.75rem;">남은 시간: ${remStr}</div>
         </div>`;
       })
       .join('');
