@@ -9,6 +9,7 @@ import {
   set,
   get,
   update,
+  onDisconnect,
   remove
 } from './firebase-config.js';
 import { DEFAULT_CONFIG, ROOM_STATUS, PLAYER_ACTION } from './config.js';
@@ -86,6 +87,7 @@ export async function createRoom(nickname) {
   };
 
   await set(ref(db, `rooms/${roomId}`), initialRoom);
+  onDisconnect(ref(db, `rooms/${roomId}/players/${playerId}`)).remove();
   currentRoomId = roomId;
   currentPlayerId = playerId;
   saveSession(roomId, playerId);
@@ -132,6 +134,7 @@ export async function joinRoom(roomIdInput, nickname) {
     lastBidSec: 0.0,
     releasedAt: null
   });
+  onDisconnect(ref(db, `rooms/${roomId}/players/${playerId}`)).remove();
 
   currentRoomId = roomId;
   currentPlayerId = playerId;
@@ -185,33 +188,31 @@ export function restoreSessionIds(roomId, playerId) {
 export async function leaveRoomAndCleanup() {
   const roomId = currentRoomId;
   const playerId = currentPlayerId;
-  const data = roomDataCache;
+  const db = getDb();
+
+  if (db && roomId && playerId) {
+    try {
+      await remove(ref(db, `rooms/${roomId}/players/${playerId}`));
+      const snap = await get(ref(db, `rooms/${roomId}`));
+      if (snap.exists()) {
+        const roomData = snap.val();
+        const remainingIds = Object.keys(roomData.players || {});
+        if (remainingIds.length === 0) {
+          await remove(ref(db, `rooms/${roomId}`));
+        } else if (roomData.meta?.hostId === playerId) {
+          const nextHostId = remainingIds[0];
+          await update(ref(db, `rooms/${roomId}`), {
+            'meta/hostId': nextHostId,
+            [`players/${nextHostId}/isHost`]: true
+          });
+        }
+      }
+    } catch (err) {
+      console.error('[leaveRoomAndCleanup]', err);
+    }
+  }
 
   clearSession();
-
-  if (!roomId || !playerId) return;
-  const db = getDb();
-  if (!db) return;
-
-  try {
-    const players = data?.players || {};
-    const remainingIds = Object.keys(players).filter((id) => id !== playerId);
-
-    if (remainingIds.length === 0) {
-      await remove(ref(db, `rooms/${roomId}`));
-    } else {
-      await remove(ref(db, `rooms/${roomId}/players/${playerId}`));
-      if (data?.meta?.hostId === playerId) {
-        const nextHostId = remainingIds[0];
-        await update(ref(db, `rooms/${roomId}`), {
-          'meta/hostId': nextHostId,
-          [`players/${nextHostId}/isHost`]: true
-        });
-      }
-    }
-  } catch (err) {
-    console.error('[leaveRoomAndCleanup]', err);
-  }
 }
 
 /**
