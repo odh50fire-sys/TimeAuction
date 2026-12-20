@@ -61,6 +61,17 @@
       <div class="section-title">참가자 목록 (<span id="lobby-player-count">0/4</span>)</div>
       <div id="lobby-player-list" class="player-list"></div>
 
+      <!-- 모두에게 보이는 현재 방 설정 & 규칙 요약 -->
+      <div id="lobby-summary-card" class="card summary-card" style="max-width: 100%; margin-bottom: 14px;">
+        <div class="section-title">방 설정 및 게임 규칙</div>
+        <div id="lobby-config-summary" class="config-summary-grid"></div>
+        <ul class="rules-brief">
+          <li><strong>올페이(All-pay):</strong> 낙찰 여부와 무관하게 사용한 시간만큼 차감됩니다.</li>
+          <li><strong>포기(Fold):</strong> 카운트다운 중 [포기]를 누르면 시간이 차감되지 않습니다.</li>
+          <li><strong>동점 처리:</strong> 최고 입찰자가 2명 이상이면 유찰되며 사용 시간은 차감됩니다.</li>
+        </ul>
+      </div>
+
       <div id="lobby-config-panel" class="card" style="max-width: 100%; margin-bottom: 18px;">
         <div class="section-title">게임 규칙 설정 (호스트 전용)</div>
         <div class="config-grid">

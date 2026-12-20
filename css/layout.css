@@ -98,8 +98,103 @@
 /* 2. 로비 화면 */
 .lobby-view {
   max-width: 540px;
+  min-height: 100dvh;
   margin: 0 auto;
-  padding: 20px 16px 40px;
+  padding: 14px 16px 24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.summary-card {
+  padding: 14px 16px;
+}
+
+.config-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.summary-chip {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 6px 8px;
+  font-size: 0.76rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.summary-chip span:first-child {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+}
+
+.summary-chip strong {
+  color: var(--gold-bright);
+  font-size: 0.82rem;
+}
+
+.rules-brief {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  line-height: 1.35;
+}
+
+/* 결과 화면 상단(전체 현황) / 하단(내 라운드별 소모 시간) */
+.result-panel-wrap {
+  width: 100%;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 58dvh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.result-standings-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.standing-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.8rem;
+  text-align: left;
+}
+
+.standing-card.is-winner {
+  border-color: var(--gold);
+}
+
+.my-round-history-list {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+}
+
+.my-round-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 10px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  font-size: 0.8rem;
 }
 
 .lobby-header {

@@ -55,6 +55,7 @@ const landingError = document.getElementById('landing-error');
 const lobbyRoomCode = document.getElementById('lobby-room-code');
 const lobbyPlayerCount = document.getElementById('lobby-player-count');
 const lobbyPlayerList = document.getElementById('lobby-player-list');
+const lobbyConfigSummary = document.getElementById('lobby-config-summary');
 const lobbyConfigPanel = document.getElementById('lobby-config-panel');
 const btnStartGame = document.getElementById('btn-start-game');
 const lobbyWaitMsg = document.getElementById('lobby-wait-msg');
@@ -288,6 +289,20 @@ function renderLobby(room) {
     })
     .join('');
 
+  // 모두에게 보이는 방 설정 요약
+  if (lobbyConfigSummary) {
+    const initMin = Math.round((config.initialTimeSec || 600) / 60);
+    const tieLabel = config.tieRule === 'rollover' ? '이월' : '유찰 소멸';
+    lobbyConfigSummary.innerHTML = `
+      <div class="summary-chip"><span>인원</span><strong>${config.maxPlayers}명</strong></div>
+      <div class="summary-chip"><span>라운드</span><strong>${config.totalRounds}R</strong></div>
+      <div class="summary-chip"><span>초기 시간</span><strong>${initMin}분</strong></div>
+      <div class="summary-chip"><span>카운트다운</span><strong>${config.countdownSec}초</strong></div>
+      <div class="summary-chip"><span>판정 단위</span><strong>${config.timePrecision}초</strong></div>
+      <div class="summary-chip"><span>동점 규칙</span><strong>${tieLabel}</strong></div>
+    `;
+  }
+
   // 설정값 동기화
   Object.keys(DEFAULT_CONFIG).forEach((key) => {
     const el = document.getElementById(`cfg-${key}`);
@@ -472,53 +487,67 @@ function renderStaticFocus(room) {
       <div class="focus-big-number tabular-nums" style="font-size:2.4rem;">대기 중 (${readyCount}/${active.length})</div>
       <div class="focus-sub">이번 라운드 표식: <span class="gold-text">${state.carryOverTokens || 1}개</span></div>
     `;
-  } else if (status === ROOM_STATUS.RESULT) {
+  } else if (status === ROOM_STATUS.RESULT || status === ROOM_STATUS.FINISHED) {
+    const myId = getCurrentPlayerId();
     const roundKey = `round_${state.currentRound}`;
     const roundResult = room.history?.[roundKey];
-    if (!roundResult) return;
 
-    if (lastResultRoundPlayed !== roundKey) {
+    if (status === ROOM_STATUS.RESULT && roundResult && lastResultRoundPlayed !== roundKey) {
       lastResultRoundPlayed = roundKey;
       playResultSound(roundResult.isDraw);
     }
 
-    const titleHtml = roundResult.isDraw
-      ? `<div class="focus-big-number crimson-text" style="font-size:2.4rem;">유찰 (동점/포기)</div>`
-      : `<div class="focus-big-number gold-text" style="font-size:2.4rem;">${roundResult.winnerName} 낙찰</div>`;
+    const headerLabel =
+      status === ROOM_STATUS.FINISHED
+        ? '<div class="focus-label gold-text">FINAL RESULT · 최종 결과</div>'
+        : `<div class="focus-label">ROUND ${state.currentRound} 결과 · ${
+            roundResult?.isDraw
+              ? '<span class="crimson-text">유찰</span>'
+              : `<span class="gold-text">${roundResult?.winnerName || ''} 낙찰</span>`
+          }</div>`;
 
-    let bidsHtml = '';
-    if (config.revealLevel === 'standard' && roundResult.bids) {
-      const rows = Object.values(roundResult.bids)
-        .sort((a, b) => b.bidSec - a.bidSec)
-        .map((b) => {
-          const val = b.status === 'folded' ? '포기' : `${formatSeconds(b.bidSec, config.timePrecision)}s`;
-          return `<div class="result-bid-row"><span>${b.name}</span><span class="tabular-nums">${val}</span></div>`;
-        })
-        .join('');
-      bidsHtml = `<div class="result-bids-list">${rows}</div>`;
-    }
+    // 상단: 모든 유저의 라운드 우승 횟수 및 남은 시간
+    const standingsHtml = Object.entries(players)
+      .sort(([, a], [, b]) => (b.tokens || 0) - (a.tokens || 0))
+      .map(([pid, p]) => {
+        const rem = getRemainingTimeSec(p, config);
+        const remStr = formatMinutesSeconds(rem, config.timePrecision);
+        const isWinner = roundResult && roundResult.winnerId === pid;
+        const meMark = pid === myId ? ' (나)' : '';
+        return `<div class="standing-card ${isWinner ? 'is-winner' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong>${p.name}${meMark}</strong>
+            <span class="gold-text tabular-nums">◆ ${p.tokens || 0}</span>
+          </div>
+          <div class="muted-text tabular-nums" style="font-size:0.75rem;">남은 시간: ${remStr}</div>
+        </div>`;
+      })
+      .join('');
 
-    playMainFocus.innerHTML = `
-      <div class="focus-label">ROUND ${state.currentRound} 결과</div>
-      ${titleHtml}
-      ${bidsHtml}
-    `;
-  } else if (status === ROOM_STATUS.FINISHED) {
-    const sorted = Object.values(players).sort((a, b) => (b.tokens || 0) - (a.tokens || 0));
-    const rows = sorted
-      .map((p, idx) => {
-        const used = formatMinutesSeconds(p.totalUsedSec || 0, config.timePrecision);
-        return `<div class="result-bid-row">
-          <span>${idx + 1}. ${p.name}</span>
-          <span class="tabular-nums gold-text">◆ ${p.tokens || 0} <span class="muted-text">(사용 ${used})</span></span>
+    // 하단: 내 라운드별 소모 시간 (포기 시 '-' 표시)
+    const historyEntries = Object.values(room.history || {}).sort((a, b) => a.round - b.round);
+    const myHistoryHtml = historyEntries
+      .map((r) => {
+        const myBid = r.bids?.[myId];
+        let valStr = '-';
+        if (myBid && myBid.status !== 'folded') {
+          valStr = `${formatSeconds(myBid.bidSec, config.timePrecision)}s`;
+        }
+        return `<div class="my-round-row">
+          <span class="muted-text">${r.round}R</span>
+          <span class="tabular-nums">${valStr}</span>
         </div>`;
       })
       .join('');
 
     playMainFocus.innerHTML = `
-      <div class="focus-label gold-text">FINAL RESULT</div>
-      <div class="focus-big-number gold-text" style="font-size:2.2rem;">최종 순위</div>
-      <div class="result-bids-list">${rows}</div>
+      ${headerLabel}
+      <div class="result-panel-wrap">
+        <div class="section-title" style="margin-bottom:2px; text-align:left;">전체 유저 현황 (우승 · 남은 시간)</div>
+        <div class="result-standings-grid">${standingsHtml}</div>
+        <div class="section-title" style="margin-top:6px; margin-bottom:2px; text-align:left;">내 라운드별 소모 시간</div>
+        <div class="my-round-history-list">${myHistoryHtml}</div>
+      </div>
     `;
   }
 }
