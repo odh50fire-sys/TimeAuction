@@ -723,7 +723,7 @@ function renderHistoryModal() {
 
       return `<div class="history-card">
         <div style="font-weight:700; margin-bottom:6px; color: var(--gold);">${r.round}라운드</div>
-        <div style="display:flex; flex-wrap:wrap; gap:8px 12px;">${playerCols}</div>
+        <div style="display:grid; grid-template-columns: repeat(2, 1fr); gap:6px 10px;">${playerCols}</div>
       </div>`;
     })
     .join('');
