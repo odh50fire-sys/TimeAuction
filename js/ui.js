@@ -1,8 +1,8 @@
 /**
  * DOM 렌더링, pointerdown + 250ms 쿨타임 이벤트 바인딩, 모달 및 전광판(?view=board)
  */
-import { initFirebase, isFirebaseConfigured, getSyncedNow } from './firebase-config.js';
-import { DEFAULT_CONFIG, ROOM_STATUS, PLAYER_ACTION } from './config.js';
+import { initFirebase, isFirebaseConfigured, getSyncedNow } from './firebase-config.js?v=20261220';
+import { DEFAULT_CONFIG, ROOM_STATUS, PLAYER_ACTION } from './config.js?v=20261220';
 import {
   createRoom,
   joinRoom,
@@ -23,13 +23,13 @@ import {
   clearSession,
   leaveRoomAndCleanup,
   kickPlayer
-} from './state.js';
+} from './state.js?v=20261220';
 import {
   formatSeconds,
   formatMinutesSeconds,
   startTimerLoop,
   stopTimerLoop
-} from './timer.js';
+} from './timer.js?v=20261220';
 import {
   unlockAudio,
   playReadySound,
@@ -39,7 +39,7 @@ import {
   playResultSound,
   requestWakeLock,
   releaseWakeLock
-} from './audio.js';
+} from './audio.js?v=20261220';
 
 // DOM 요소
 const elWarning = document.getElementById('firebase-warning');
