@@ -10,6 +10,7 @@ export const DEFAULT_CONFIG = {
   timePrecision: 0.1,         // 시간 기록 및 동점 판정 단위 (0.1 | 0.5 | 1.0)
   showMyRemainingTime: false, // 본인 잔여 시간 표시 여부 (방송 기준: false)
   showElapsedDuringBid: true, // 입찰 진행 중 경과 시간 표시 여부
+  showMyRoundHistory: true,   // 결과 화면 내 라운드별 소모 시간 표시 여부
   revealLevel: 'standard',    // 라운드 종료 후 공개 범위 ('minimal' | 'standard')
   tieRule: 'burn',            // 동점 시 처리 ('burn': 유찰 소멸 | 'rollover': 이월)
   cooldownMs: 250             // 버튼 연타 방지 쿨타임 (200 ~ 300ms)

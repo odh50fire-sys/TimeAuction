@@ -207,6 +207,7 @@ function bindEvents() {
     'tieRule',
     'showMyRemainingTime',
     'showElapsedDuringBid',
+    'showMyRoundHistory',
     'revealLevel'
   ];
 
@@ -219,7 +220,7 @@ function bindEvents() {
         val = parseInt(val, 10);
       } else if (field === 'timePrecision') {
         val = parseFloat(val);
-      } else if (['showMyRemainingTime', 'showElapsedDuringBid'].includes(field)) {
+      } else if (['showMyRemainingTime', 'showElapsedDuringBid', 'showMyRoundHistory'].includes(field)) {
         val = val === 'true';
       }
       updateRoomConfig({ [field]: val });
@@ -577,29 +578,36 @@ function renderStaticFocus(room) {
       })
       .join('');
 
-    // 하단: 내 라운드별 소모 시간 (포기 시 '-' 표시)
-    const historyEntries = Object.values(room.history || {}).sort((a, b) => a.round - b.round);
-    const myHistoryHtml = historyEntries
-      .map((r) => {
-        const myBid = r.bids?.[myId];
-        let valStr = '-';
-        if (myBid && myBid.status !== 'folded') {
-          valStr = `${formatSeconds(myBid.bidSec, config.timePrecision)}s`;
-        }
-        return `<div class="my-round-row">
-          <span class="muted-text">${r.round}R</span>
-          <span class="tabular-nums">${valStr}</span>
-        </div>`;
-      })
-      .join('');
+    // 하단: 내 라운드별 소모 시간 (설정 허용 시에만 표시, 포기 시 '-' 표시)
+    let myHistorySection = '';
+    if (config.showMyRoundHistory !== false) {
+      const historyEntries = Object.values(room.history || {}).sort((a, b) => a.round - b.round);
+      const myHistoryHtml = historyEntries
+        .map((r) => {
+          const myBid = r.bids?.[myId];
+          let valStr = '-';
+          if (myBid && myBid.status !== 'folded') {
+            valStr = `${formatSeconds(myBid.bidSec, config.timePrecision)}s`;
+          }
+          return `<div class="my-round-row">
+            <span class="muted-text">${r.round}R</span>
+            <span class="tabular-nums">${valStr}</span>
+          </div>`;
+        })
+        .join('');
+      const compactCls = (config.totalRounds || 19) >= 10 ? 'compact-3col' : '';
+      myHistorySection = `
+        <div class="section-title" style="margin-top:6px; margin-bottom:2px; text-align:left;">내 라운드별 소모 시간</div>
+        <div class="my-round-history-list ${compactCls}">${myHistoryHtml}</div>
+      `;
+    }
 
     playMainFocus.innerHTML = `
       ${headerLabel}
       <div class="result-panel-wrap">
-        <div class="section-title" style="margin-bottom:2px; text-align:left;">전체 유저 현황 (우승 · 남은 시간)</div>
+        <div class="section-title" style="margin-bottom:2px; text-align:left;">전체 유저 현황</div>
         <div class="result-standings-grid">${standingsHtml}</div>
-        <div class="section-title" style="margin-top:6px; margin-bottom:2px; text-align:left;">내 라운드별 소모 시간</div>
-        <div class="my-round-history-list">${myHistoryHtml}</div>
+        ${myHistorySection}
       </div>
     `;
   }
