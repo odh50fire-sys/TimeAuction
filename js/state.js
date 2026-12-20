@@ -185,6 +185,16 @@ export function restoreSessionIds(roomId, playerId) {
 /**
  * 방 나가기: Firebase 참가자 목록에서 삭제 및 호스트 위임 후 세션 초기화
  */
+/**
+ * 호스트: 특정 플레이어 내보내기
+ */
+export async function kickPlayer(targetPlayerId) {
+  if (!currentRoomId || !targetPlayerId) return;
+  const db = getDb();
+  if (!db) return;
+  await remove(ref(db, `rooms/${currentRoomId}/players/${targetPlayerId}`));
+}
+
 export async function leaveRoomAndCleanup() {
   const roomId = currentRoomId;
   const playerId = currentPlayerId;
@@ -227,6 +237,9 @@ export function subscribeRoom(roomId, onUpdate) {
   }
 
   const roomRef = ref(db, `rooms/${roomId}`);
+  if (currentPlayerId) {
+    onDisconnect(ref(db, `rooms/${roomId}/players/${currentPlayerId}`)).remove();
+  }
   unsubscribeRoom = onValue(roomRef, (snap) => {
     if (!snap.exists()) {
       roomDataCache = null;

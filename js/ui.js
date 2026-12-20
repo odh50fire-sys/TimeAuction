@@ -21,7 +21,8 @@ import {
   loadSavedSession,
   restoreSessionIds,
   clearSession,
-  leaveRoomAndCleanup
+  leaveRoomAndCleanup,
+  kickPlayer
 } from './state.js';
 import {
   formatSeconds,
@@ -313,13 +314,21 @@ function renderLobby(room) {
   lobbyPlayerList.innerHTML = Object.entries(players)
     .map(([pid, p]) => {
       const hostTag = p.isHost ? '<span class="gold-text" style="font-size:0.78rem;">HOST</span>' : '';
+      const kickBtn =
+        isHost && pid !== myId
+          ? `<button class="btn btn-sm btn-ghost btn-kick" data-pid="${pid}" style="padding:2px 8px; font-size:0.72rem;">내보내기</button>`
+          : '';
       const meTag = pid === myId ? ' (나)' : '';
       return `<div class="player-item">
         <span>${p.name}${meTag}</span>
-        ${hostTag}
+        <div style="display:flex; align-items:center; gap:6px;">${hostTag}${kickBtn}</div>
       </div>`;
     })
     .join('');
+
+  lobbyPlayerList.querySelectorAll('.btn-kick').forEach((btn) => {
+    btn.addEventListener('click', () => kickPlayer(btn.dataset.pid));
+  });
 
   // 모두에게 보이는 방 설정 요약
   if (lobbyConfigSummary) {
