@@ -24,12 +24,7 @@ function generateId(prefix = 'p_') {
 }
 
 function generateRoomCode() {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 6; i++) {
-    code += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return code;
+  return '123456';
 }
 
 export function getCurrentRoomId() {

@@ -112,6 +112,15 @@ function init() {
 
   if (roomParam) {
     inputRoomCode.value = roomParam.toUpperCase();
+  } else {
+    try {
+      const savedNick = localStorage.getItem('ta_last_nickname');
+      const savedCode = localStorage.getItem('ta_last_room_code');
+      if (savedNick) inputNickname.value = savedNick;
+      inputRoomCode.value = savedCode || '123456';
+    } catch (_) {
+      inputRoomCode.value = '123456';
+    }
   }
 
   // 새로고침 세션 복원
@@ -129,7 +138,13 @@ function bindEvents() {
     unlockAudio();
     landingError.textContent = '';
     try {
+      localStorage.setItem('ta_last_nickname', inputNickname.value.trim());
+    } catch (_) {}
+    try {
       const { roomId } = await createRoom(inputNickname.value);
+      try {
+        localStorage.setItem('ta_last_room_code', roomId);
+      } catch (_) {}
       subscribeRoom(roomId, handleRoomUpdate);
     } catch (err) {
       landingError.textContent = err.message;
@@ -139,6 +154,10 @@ function bindEvents() {
   btnJoinRoom.addEventListener('click', async () => {
     unlockAudio();
     landingError.textContent = '';
+    try {
+      localStorage.setItem('ta_last_nickname', inputNickname.value.trim());
+      localStorage.setItem('ta_last_room_code', inputRoomCode.value.trim().toUpperCase());
+    } catch (_) {}
     try {
       const { roomId } = await joinRoom(inputRoomCode.value, inputNickname.value);
       subscribeRoom(roomId, handleRoomUpdate);
