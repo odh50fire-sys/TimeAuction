@@ -528,9 +528,12 @@ function renderStaticFocus(room) {
       status === ROOM_STATUS.FINISHED
         ? `<div class="focus-label gold-text">FINAL RESULT · 최종 결과</div>
            <div class="focus-big-number gold-text" style="font-size:2.2rem; margin-bottom:10px;">게임 종료</div>`
+        : roundResult?.allFolded
+        ? `<div class="focus-label">ROUND ${state.currentRound} 결과</div>
+           <div class="focus-big-number crimson-text" style="font-size:1.65rem; margin-bottom:10px;">모든 유저가 낙찰을 포기했습니다.</div>`
         : roundResult?.isDraw
         ? `<div class="focus-label">ROUND ${state.currentRound} 결과</div>
-           <div class="focus-big-number crimson-text" style="font-size:2rem; margin-bottom:10px;">유찰 (동점/포기)</div>`
+           <div class="focus-big-number crimson-text" style="font-size:2rem; margin-bottom:10px;">유찰 (동점)</div>`
         : `<div class="focus-label">ROUND ${state.currentRound} 결과</div>
            <div class="focus-big-number gold-text" style="font-size:1.9rem; margin-bottom:10px;">${roundResult?.winnerName || ''} 낙찰 (${formatSeconds(
             roundResult?.bids?.[roundResult?.winnerId]?.bidSec || 0,

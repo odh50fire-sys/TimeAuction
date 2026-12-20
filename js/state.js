@@ -326,7 +326,7 @@ async function evaluateHostTransitions(roomId, data) {
       ([, p]) => p.action === PLAYER_ACTION.FOLDED || p.action === PLAYER_ACTION.RELEASED
     );
 
-    if (allDone && status === ROOM_STATUS.BIDDING) {
+    if (allDone && (status === ROOM_STATUS.BIDDING || status === ROOM_STATUS.COUNTDOWN)) {
       isTransitioning = true;
       try {
         await finalizeRound(roomId, data);
@@ -457,6 +457,7 @@ async function finalizeRound(roomId, data) {
     winnerId,
     winnerName,
     isDraw,
+    allFolded: topPlayers.length === 0,
     tokensAwarded,
     bids
   };
