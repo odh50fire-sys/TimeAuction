@@ -395,6 +395,9 @@ function renderPlayView(room) {
   const totRounds = String(config.totalRounds || 19).padStart(2, '0');
   playRoundBadge.textContent = `ROUND ${curRound} / ${totRounds}`;
   playMyTokens.textContent = me?.tokens || 0;
+  if (btnOpenHistory) {
+    btnOpenHistory.disabled = status !== ROOM_STATUS.FINISHED;
+  }
 
   // 내 잔여 시간 표시 (설정 허용 시)
   if (config.showMyRemainingTime && me) {
@@ -675,36 +678,58 @@ function renderHistoryModal() {
   const room = getRoomData();
   if (!room) return;
   const history = room.history || {};
+  const players = room.players || {};
   const config = room.config || DEFAULT_CONFIG;
-  const myId = getCurrentPlayerId();
 
-  const entries = Object.values(history).sort((a, b) => b.round - a.round);
+  const formatKorTime = (sec) => {
+    const mins = Math.floor(sec / 60);
+    const secs = formatSeconds(sec % 60, config.timePrecision);
+    return mins > 0 ? `${mins}분 ${secs}초` : `${secs}초`;
+  };
+
+  const entries = Object.values(history).sort((a, b) => a.round - b.round);
   if (entries.length === 0) {
     historyModalBody.innerHTML = '<p class="muted-text" style="text-align:center;">아직 완료된 라운드가 없습니다.</p>';
     return;
   }
 
-  historyModalBody.innerHTML = entries
+  const roundsHtml = entries
     .map((r) => {
-      const outcome = r.isDraw
-        ? '<span class="crimson-text">유찰</span>'
-        : `<span class="gold-text">${r.winnerName} 낙찰 (+◆${r.tokensAwarded})</span>`;
-      const myBid = r.bids?.[myId];
-      const myText = myBid
-        ? myBid.status === 'folded'
-          ? '내 기록: 포기'
-          : `내 기록: ${formatSeconds(myBid.bidSec, config.timePrecision)}s`
-        : '';
+      const playerCols = Object.entries(players)
+        .map(([pid, p]) => {
+          const bid = r.bids?.[pid];
+          const isWin = !r.isDraw && r.winnerId === pid;
+          const timeStr = !bid || bid.status === 'folded' ? '-' : formatKorTime(bid.bidSec || 0);
+          const style = isWin ? 'color: var(--gold-bright); font-weight: 800;' : 'color: var(--text-secondary);';
+          return `<span style="${style} font-size:0.82rem;">${p.name} <span class="tabular-nums">${timeStr}</span></span>`;
+        })
+        .join('');
 
       return `<div class="history-card">
-        <div style="display:flex; justify-content:space-between; margin-bottom:4px;">
-          <strong>ROUND ${r.round}</strong>
-          ${outcome}
-        </div>
-        <div class="muted-text tabular-nums" style="font-size:0.8rem;">${myText}</div>
+        <div style="font-weight:700; margin-bottom:6px; color: var(--gold);">${r.round}라운드</div>
+        <div style="display:flex; flex-wrap:wrap; gap:8px 12px;">${playerCols}</div>
       </div>`;
     })
     .join('');
+
+  const summaryHtml = Object.values(players)
+    .sort((a, b) => (b.tokens || 0) - (a.tokens || 0))
+    .map((p) => {
+      const rem = getRemainingTimeSec(p, config);
+      return `<div class="my-round-row">
+        <strong>${p.name}</strong>
+        <span class="tabular-nums"><span class="gold-text">◆ ${p.tokens || 0}승</span> · 남은 시간 ${formatKorTime(rem)}</span>
+      </div>`;
+    })
+    .join('');
+
+  historyModalBody.innerHTML = `
+    ${roundsHtml}
+    <div style="margin-top:8px; padding-top:10px; border-top:1px solid var(--border-subtle); display:flex; flex-direction:column; gap:6px;">
+      <div class="section-title" style="margin-bottom:2px;">최종 유저별 현황</div>
+      ${summaryHtml}
+    </div>
+  `;
 }
 
 function renderBoardMode(room) {
