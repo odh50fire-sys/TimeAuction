@@ -17,7 +17,7 @@ export const DEFAULT_CONFIG = {
 
 export const CONFIG_LIMITS = {
   maxPlayers: { min: 2, max: 10 },
-  totalRounds: { min: 10, max: 19 },
+  totalRounds: { min: 1, max: 19 },
   initialTimeOptions: [180, 300, 600, 900],
   countdownSec: { min: 3, max: 10 },
   timePrecisionOptions: [0.1, 0.5, 1.0],
