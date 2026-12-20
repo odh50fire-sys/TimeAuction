@@ -670,7 +670,15 @@ function renderStaticFocus(room) {
       `;
     }
 
+    const myMe = players[myId];
+    const myRemInResult = myMe ? getRemainingTimeSec(myMe, config) : 0;
+    const zeroResultBanner =
+      status === ROOM_STATUS.RESULT && myRemInResult <= 0
+        ? `<div class="crimson-text" style="font-size:1.4rem; font-weight:800; margin-bottom:8px;">남은시간이 0초여서 다음 라운드 경매 불가</div>`
+        : '';
+
     playMainFocus.innerHTML = `
+      ${zeroResultBanner}
       ${headerLabel}
       <div class="result-panel-wrap">
         <div class="section-title" style="margin-bottom:2px; text-align:left;">전체 유저 현황</div>

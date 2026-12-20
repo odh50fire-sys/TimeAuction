@@ -373,10 +373,23 @@ async function evaluateHostTransitions(roomId, data) {
 
     if (allDone && (status === ROOM_STATUS.BIDDING || status === ROOM_STATUS.COUNTDOWN)) {
       isTransitioning = true;
-      try {
-        await finalizeRound(roomId, data);
-      } finally {
-        isTransitioning = false;
+      const anyZeroExhausted = activePlayers.some(
+        ([, p]) => p.action === PLAYER_ACTION.RELEASED && getRemainingTimeSec(p, config) <= (p.lastBidSec || 0)
+      );
+      const delayMs = status === ROOM_STATUS.BIDDING && anyZeroExhausted ? 2000 : 0;
+
+      const runFinalize = async () => {
+        try {
+          await finalizeRound(roomId, roomDataCache || data);
+        } finally {
+          isTransitioning = false;
+        }
+      };
+
+      if (delayMs > 0) {
+        setTimeout(runFinalize, delayMs);
+      } else {
+        await runFinalize();
       }
     }
     return;
