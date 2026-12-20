@@ -624,11 +624,35 @@ function renderStaticFocus(room) {
       `;
     }
 
+    // 최종 결과 화면 전용: 전체 유저 현황과 내 라운드별 소모 시간 사이에 각 유저의 남은 시간 표시
+    let finalRemainingSection = '';
+    if (status === ROOM_STATUS.FINISHED) {
+      const remRows = Object.entries(players)
+        .sort(([, a], [, b]) => (b.tokens || 0) - (a.tokens || 0))
+        .map(([pid, p]) => {
+          const rem = getRemainingTimeSec(p, config);
+          const mins = Math.floor(rem / 60);
+          const secs = formatSeconds(rem % 60, config.timePrecision);
+          const remStr = mins > 0 ? `${mins}분 ${secs}초` : `${secs}초`;
+          const meMark = pid === myId ? ' (나)' : '';
+          return `<div class="my-round-row">
+            <span>${p.name}${meMark}</span>
+            <span class="tabular-nums gold-text">${remStr}</span>
+          </div>`;
+        })
+        .join('');
+      finalRemainingSection = `
+        <div class="section-title" style="margin-top:6px; margin-bottom:2px; text-align:left;">유저별 남은 시간</div>
+        <div class="result-standings-grid">${remRows}</div>
+      `;
+    }
+
     playMainFocus.innerHTML = `
       ${headerLabel}
       <div class="result-panel-wrap">
         <div class="section-title" style="margin-bottom:2px; text-align:left;">전체 유저 현황</div>
         <div class="result-standings-grid">${standingsHtml}</div>
+        ${finalRemainingSection}
         ${myHistorySection}
       </div>
     `;
