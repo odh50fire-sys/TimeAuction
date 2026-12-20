@@ -56,6 +56,7 @@ const lobbyRoomCode = document.getElementById('lobby-room-code');
 const lobbyPlayerCount = document.getElementById('lobby-player-count');
 const lobbyPlayerList = document.getElementById('lobby-player-list');
 const lobbyConfigSummary = document.getElementById('lobby-config-summary');
+const lobbySummaryCard = document.getElementById('lobby-summary-card');
 const lobbyConfigPanel = document.getElementById('lobby-config-panel');
 const btnStartGame = document.getElementById('btn-start-game');
 const lobbyWaitMsg = document.getElementById('lobby-wait-msg');
@@ -342,10 +343,12 @@ function renderLobby(room) {
   });
 
   if (isHost) {
+    lobbySummaryCard?.classList.add('hidden');
     lobbyConfigPanel.classList.remove('hidden');
     btnStartGame.classList.remove('hidden');
     lobbyWaitMsg.classList.add('hidden');
   } else {
+    lobbySummaryCard?.classList.remove('hidden');
     lobbyConfigPanel.classList.add('hidden');
     btnStartGame.classList.add('hidden');
     lobbyWaitMsg.classList.remove('hidden');
